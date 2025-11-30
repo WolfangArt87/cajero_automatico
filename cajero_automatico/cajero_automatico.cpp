@@ -1,208 +1,221 @@
 #include <iostream>
-#include <vector>
 #include <string>
+#include <limits> // Para limpiar el buffer de entrada
 
 using namespace std;
 
-// Estructura para representar una cuenta bancaria
-// Usamos esto para agrupar los datos relacionados a un usuario
+// REQUISITO: Uso de estructuras para representar cuentas
 struct Cuenta {
-    int numeroCuenta;
-    int pin;
+    int id;
+    int nip;
+    string nombre;
     double saldo;
-    string nombreTitular;
 };
 
-// Variables globales para simular la base de datos del banco
-vector<Cuenta> cuentas;
-
-// Prototipos de funciones para mantener el orden
-void inicializarDatos();
-int autenticarUsuario();
+// Prototipos de funciones
 void mostrarMenu();
-void consultarSaldo(int indiceUsuario);
-void retirarEfectivo(int indiceUsuario);
-void depositarEfectivo(int indiceUsuario);
-void transferirFondos(int indiceUsuario);
-int buscarCuentaPorNumero(int numeroCuenta);
+Cuenta* autenticarUsuario(Cuenta cuentas[], int tamano, int id, int nip);
+Cuenta* buscarCuenta(Cuenta cuentas[], int tamano, int idDestino);
+void consultarSaldo(Cuenta* cuenta);
+void depositar(Cuenta* cuenta);
+void retirar(Cuenta* cuenta);
+void transferir(Cuenta* origen, Cuenta cuentas[], int tamano);
+void limpiarBuffer();
 
 int main() {
-    // Cargamos datos ficticios
-    inicializarDatos();
+    // REQUISITO: Arreglos y Mínimo 3 cuentas simuladas
+    const int NUM_CUENTAS = 3;
+    Cuenta cuentas[NUM_CUENTAS] = {
+        {1001, 1234, "Juan Perez", 5000.00},
+        {1002, 5678, "Maria Lopez", 15000.50},
+        {1003, 4321, "Carlos Ruiz", 300.00}
+    };
 
-    int indiceUsuarioActual = -1;
-    bool sesionActiva = true;
+    int idIngresado, nipIngresado;
+    Cuenta* cuentaActual = nullptr; // REQUISITO: Punteros
 
-    cout << "--- SISTEMA DE CAJERO AUTOMATICO ---" << endl;
+    cout << "--- BIENVENIDO AL SISTEMA DE CAJERO AUTOMATICO ---" << endl;
 
-    // Loop principal del sistema (Login)
-    while (sesionActiva) {
-        if (indiceUsuarioActual == -1) {
-            indiceUsuarioActual = autenticarUsuario();
+    // Login simple
+    bool autenticado = false;
+    while (!autenticado) {
+        cout << "\nIngrese su No. de Cuenta: ";
+        if (!(cin >> idIngresado)) { // Validación básica de tipo de dato
+            cout << "Error: Entrada no numerica." << endl;
+            limpiarBuffer();
+            continue;
+        }
+        cout << "Ingrese su NIP: ";
+        if (!(cin >> nipIngresado)) {
+            cout << "Error: Entrada no numerica." << endl;
+            limpiarBuffer();
+            continue;
+        }
+
+        // Llamada a función que retorna puntero
+        cuentaActual = autenticarUsuario(cuentas, NUM_CUENTAS, idIngresado, nipIngresado);
+
+        if (cuentaActual != nullptr) {
+            autenticado = true;
+            cout << "\nBienvenido, " << cuentaActual->nombre << endl;
         }
         else {
-            // Si el usuario esta autenticado, mostramos el menu de operaciones
-            int opcion;
-            mostrarMenu();
-            cin >> opcion;
+            cout << "Credenciales incorrectas. Intente nuevamente." << endl;
+        }
+    }
 
+    // REQUISITO: Control de flujo (Repetición y Selección)
+    int opcion = 0;
+    do {
+        mostrarMenu();
+        if (!(cin >> opcion)) {
+            cout << "Entrada invalida. Por favor ingrese un numero." << endl;
+            limpiarBuffer();
+            continue;
+        }
+
+        // REQUISITO: Manejo de excepciones
+        try {
             switch (opcion) {
             case 1:
-                consultarSaldo(indiceUsuarioActual);
+                consultarSaldo(cuentaActual);
                 break;
             case 2:
-                retirarEfectivo(indiceUsuarioActual);
+                depositar(cuentaActual);
                 break;
             case 3:
-                depositarEfectivo(indiceUsuarioActual);
+                retirar(cuentaActual);
                 break;
             case 4:
-                transferirFondos(indiceUsuarioActual);
+                transferir(cuentaActual, cuentas, NUM_CUENTAS);
                 break;
             case 5:
-                cout << "Cerrando sesion..." << endl;
-                indiceUsuarioActual = -1; // Resetear usuario
-                break;
-            case 6:
-                cout << "Apagando sistema. Hasta luego." << endl;
-                sesionActiva = false;
+                cout << "Saliendo del sistema. Gracias por su preferencia." << endl;
                 break;
             default:
                 cout << "Opcion no valida. Intente de nuevo." << endl;
             }
-            cout << endl; // Salto de linea para estetica
         }
-    }
+        catch (const char* msg) {
+            // Captura de excepciones lanzadas en las funciones
+            cerr << "\n>>> ERROR DE OPERACION: " << msg << " <<<" << endl;
+        }
+        catch (...) {
+            cerr << "\n>>> ERROR DESCONOCIDO OCURRIO <<<" << endl;
+        }
+
+    } while (opcion != 5);
 
     return 0;
 }
 
-// Funcion para cargar cuentas predeterminadas
-void inicializarDatos() {
-    // Cuenta 1
-    cuentas.push_back({ 1001, 1234, 5000.00, "Juan Perez" });
-    // Cuenta 2
-    cuentas.push_back({ 1002, 5678, 300.50, "Maria Lopez" });
-    // Cuenta 3
-    cuentas.push_back({ 1003, 0000, 15000.00, "Admin Sistema" });
-}
-
-// Funcion de Login: retorna el indice del vector donde esta el usuario
-// Retorna -1 si falla
-int autenticarUsuario() {
-    int cuentaIngresada, pinIngresado;
-
-    cout << "\n=== INICIO DE SESION ===" << endl;
-    cout << "Ingrese su numero de cuenta: ";
-    cin >> cuentaIngresada;
-    cout << "Ingrese su PIN: ";
-    cin >> pinIngresado;
-
-    // Busqueda lineal para encontrar la cuenta
-    for (size_t i = 0; i < cuentas.size(); i++) {
-        if (cuentas[i].numeroCuenta == cuentaIngresada && cuentas[i].pin == pinIngresado) {
-            cout << "Bienvenido, " << cuentas[i].nombreTitular << "." << endl;
-            return i; // Retornamos la posicion en el vector
-        }
-    }
-
-    cout << "Credenciales incorrectas." << endl;
-    return -1;
-}
+// Implementación de Funciones
 
 void mostrarMenu() {
-    cout << "Seleccione una operacion:" << endl;
+    cout << "\n--- MENU PRINCIPAL ---" << endl;
     cout << "1. Consultar Saldo" << endl;
-    cout << "2. Retirar Efectivo" << endl;
-    cout << "3. Depositar Efectivo" << endl;
-    cout << "4. Transferir a otra cuenta" << endl;
-    cout << "5. Cerrar Sesion" << endl;
-    cout << "6. Salir del Sistema" << endl;
-    cout << "Opcion: ";
+    cout << "2. Depositar" << endl;
+    cout << "3. Retirar" << endl;
+    cout << "4. Transferir Fondos" << endl;
+    cout << "5. Salir" << endl;
+    cout << "Seleccione una opcion: ";
 }
 
-void consultarSaldo(int indiceUsuario) {
-    cout << "--- CONSULTA DE SALDO ---" << endl;
-    cout << "Saldo actual: $" << cuentas[indiceUsuario].saldo << endl;
-}
-
-void retirarEfectivo(int indiceUsuario) {
-    double cantidad;
-    cout << "--- RETIRO DE EFECTIVO ---" << endl;
-    cout << "Ingrese cantidad a retirar: ";
-    cin >> cantidad;
-
-    // Validaciones basicas
-    if (cantidad <= 0) {
-        cout << "La cantidad debe ser mayor a cero." << endl;
-    }
-    else if (cantidad > cuentas[indiceUsuario].saldo) {
-        cout << "Fondos insuficientes." << endl;
-    }
-    else {
-        cuentas[indiceUsuario].saldo -= cantidad;
-        cout << "Retiro exitoso. Nuevo saldo: $" << cuentas[indiceUsuario].saldo << endl;
-    }
-}
-
-void depositarEfectivo(int indiceUsuario) {
-    double cantidad;
-    cout << "--- DEPOSITO ---" << endl;
-    cout << "Ingrese cantidad a depositar: ";
-    cin >> cantidad;
-
-    if (cantidad <= 0) {
-        cout << "La cantidad debe ser positiva." << endl;
-    }
-    else {
-        cuentas[indiceUsuario].saldo += cantidad;
-        cout << "Deposito exitoso. Nuevo saldo: $" << cuentas[indiceUsuario].saldo << endl;
-    }
-}
-
-// Funcion auxiliar para buscar si existe una cuenta destino
-int buscarCuentaPorNumero(int numeroCuenta) {
-    for (size_t i = 0; i < cuentas.size(); i++) {
-        if (cuentas[i].numeroCuenta == numeroCuenta) {
-            return i;
+// Retorna un puntero a la cuenta encontrada o nullptr si no existe
+Cuenta* autenticarUsuario(Cuenta cuentas[], int tamano, int id, int nip) {
+    for (int i = 0; i < tamano; i++) {
+        if (cuentas[i].id == id && cuentas[i].nip == nip) {
+            return &cuentas[i]; // Retorna la dirección de memoria de la cuenta
         }
     }
-    return -1; // No encontrada
+    return nullptr;
 }
 
-void transferirFondos(int indiceUsuario) {
-    int cuentaDestinoNum;
-    double cantidad;
-
-    cout << "--- TRANSFERENCIA ---" << endl;
-    cout << "Ingrese el numero de cuenta destino: ";
-    cin >> cuentaDestinoNum;
-
-    // Validar que no se transfiera a si mismo
-    if (cuentaDestinoNum == cuentas[indiceUsuario].numeroCuenta) {
-        cout << "No puede transferirse a si mismo." << endl;
-        return;
-    }
-
-    int indiceDestino = buscarCuentaPorNumero(cuentaDestinoNum);
-
-    if (indiceDestino != -1) {
-        cout << "Cuenta destino: " << cuentas[indiceDestino].nombreTitular << endl;
-        cout << "Ingrese monto a transferir: ";
-        cin >> cantidad;
-
-        // Validacion de fondos
-        if (cantidad > 0 && cantidad <= cuentas[indiceUsuario].saldo) {
-            cuentas[indiceUsuario].saldo -= cantidad;   // Restar al origen
-            cuentas[indiceDestino].saldo += cantidad;   // Sumar al destino
-            cout << "Transferencia exitosa." << endl;
-            cout << "Su nuevo saldo es: $" << cuentas[indiceUsuario].saldo << endl;
-        }
-        else {
-            cout << "Fondos insuficientes o cantidad invalida." << endl;
+Cuenta* buscarCuenta(Cuenta cuentas[], int tamano, int idDestino) {
+    for (int i = 0; i < tamano; i++) {
+        if (cuentas[i].id == idDestino) {
+            return &cuentas[i];
         }
     }
-    else {
-        cout << "La cuenta destino no existe." << endl;
+    return nullptr;
+}
+
+void consultarSaldo(Cuenta* cuenta) {
+    // Uso del operador flecha (->) para acceder a miembros desde un puntero
+    cout << "\nSu saldo actual es: $" << cuenta->saldo << endl;
+}
+
+void depositar(Cuenta* cuenta) {
+    double monto;
+    cout << "Ingrese monto a depositar: $";
+    cin >> monto;
+
+    if (cin.fail() || monto <= 0) {
+        limpiarBuffer();
+        throw "El monto debe ser un numero positivo."; // Lanzar excepción
     }
+
+    cuenta->saldo += monto;
+    cout << "Deposito exitoso. Nuevo saldo: $" << cuenta->saldo << endl;
+}
+
+void retirar(Cuenta* cuenta) {
+    double monto;
+    cout << "Ingrese monto a retirar: $";
+    cin >> monto;
+
+    if (cin.fail() || monto <= 0) {
+        limpiarBuffer();
+        throw "El monto debe ser un numero positivo.";
+    }
+
+    if (monto > cuenta->saldo) {
+        throw "Fondos insuficientes para realizar el retiro.";
+    }
+
+    cuenta->saldo -= monto;
+    cout << "Retiro exitoso. Nuevo saldo: $" << cuenta->saldo << endl;
+}
+
+void transferir(Cuenta* origen, Cuenta cuentas[], int tamano) {
+    int idDestino;
+    double monto;
+
+    cout << "Ingrese el ID de la cuenta destino: ";
+    cin >> idDestino;
+
+    if (origen->id == idDestino) {
+        throw "No puede transferir dinero a su misma cuenta.";
+    }
+
+    Cuenta* destino = buscarCuenta(cuentas, tamano, idDestino);
+
+    if (destino == nullptr) {
+        throw "Cuenta destino no encontrada.";
+    }
+
+    cout << "Cuenta encontrada: " << destino->nombre << endl;
+    cout << "Ingrese monto a transferir: $";
+    cin >> monto;
+
+    if (cin.fail() || monto <= 0) {
+        limpiarBuffer();
+        throw "Monto invalido.";
+    }
+
+    if (monto > origen->saldo) {
+        throw "Fondos insuficientes para la transferencia.";
+    }
+
+    // Operación transaccional
+    origen->saldo -= monto;
+    destino->saldo += monto;
+
+    cout << "Transferencia exitosa a " << destino->nombre << "." << endl;
+    cout << "Su nuevo saldo es: $" << origen->saldo << endl;
+}
+
+void limpiarBuffer() {
+    cin.clear();
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
 }
